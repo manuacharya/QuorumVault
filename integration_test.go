@@ -7,6 +7,7 @@ import (
 	"net"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -21,6 +22,7 @@ func TestMain(t *testing.M) {
 	}
 	os.Exit(t.Run())
 }
+
 func testPort(t *testing.T) int {
 	for range 100 {
 		port := 20000 + rand.IntN(30000)
@@ -42,6 +44,7 @@ func testPort(t *testing.T) int {
 	t.Fatal("no ports")
 	return 0
 }
+
 func testCluster(t *testing.T, c Config) *manager {
 	t.Helper()
 	if err := c.prepare(); err != nil {
@@ -65,6 +68,7 @@ func testCluster(t *testing.T, c Config) *manager {
 	}
 	return m
 }
+
 func TestCluster(t *testing.T) {
 	c := Config{Data: t.TempDir(), Port: testPort(t), Limit: 256, Threshold: 8192}
 	m := testCluster(t, c)
@@ -143,6 +147,7 @@ func TestCluster(t *testing.T) {
 		}
 	}
 }
+
 func TestPartitionAndFollowerLoss(t *testing.T) {
 	m := testCluster(t, Config{Data: t.TempDir(), Port: testPort(t), Limit: 256, Threshold: 128})
 	old := m.current().Leader
@@ -173,6 +178,7 @@ func TestPartitionAndFollowerLoss(t *testing.T) {
 		t.Fatal("rejoin")
 	}
 }
+
 func TestInvalidRequests(t *testing.T) {
 	m := newManager(Config{}, "")
 	defer m.shutdown()
@@ -186,5 +192,23 @@ func TestInvalidRequests(t *testing.T) {
 		if w.Code != 400 {
 			t.Fatal(req.path, w.Code)
 		}
+	}
+}
+
+func TestWorkspaceGuard(t *testing.T) {
+	c := Config{Data: t.TempDir(), Port: testPort(t), Limit: 256, Threshold: 128}
+	if err := c.prepare(); err != nil {
+		t.Fatal(err)
+	}
+	changed := c
+	changed.Limit++
+	if changed.prepare() == nil {
+		t.Fatal("accepted inconsistent state machine limits")
+	}
+	if err := os.Remove(filepath.Join(c.Data, "cluster.json")); err != nil {
+		t.Fatal(err)
+	}
+	if c.prepare() == nil {
+		t.Fatal("reinitialized existing cluster")
 	}
 }

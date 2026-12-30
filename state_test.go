@@ -2,8 +2,10 @@ package main
 
 import (
 	"bytes"
+	"fmt"
 	"io"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -11,6 +13,7 @@ import (
 )
 
 func apply(m *Machine, c Command) Result { return m.Apply(&raft.Log{Data: encode(c)}).(Result) }
+
 func TestMachine(t *testing.T) {
 	first := Command{Op: "put", ID: "a", Key: "k", Value: "v"}
 	updated := Command{Op: "cas", ID: "b", Key: "k", Value: "new", Expected: 1}
@@ -40,6 +43,7 @@ func TestMachine(t *testing.T) {
 		t.Fatal(r)
 	}
 }
+
 func TestValidation(t *testing.T) {
 	for _, c := range []Command{{}, {Op: "bad"}, {Op: "put", Key: "k"}, {Op: "cas", ID: "i", Key: "k"}, {Op: "delete", ID: "a", Key: "k", Value: "bad"}, {Op: "put", ID: "id", Key: "k", Value: strings.Repeat("a", 2049)}, {Op: "get", Key: "../"}, {Op: "get", Key: strings.Repeat("b", 97)}} {
 		if apply(newMachine(2), c).Code != "invalid" {
@@ -47,6 +51,7 @@ func TestValidation(t *testing.T) {
 		}
 	}
 }
+
 func TestSnapshotAtomic(t *testing.T) {
 	a := newMachine(2)
 	c := Command{Op: "put", Key: "first", ID: "id", Value: "saved"}
@@ -65,5 +70,27 @@ func TestSnapshotAtomic(t *testing.T) {
 		if restore(b) == nil || a.digest() != hash {
 			t.Fatal("partial restore")
 		}
+	}
+}
+
+func TestBoundedHistoryAndPaging(t *testing.T) {
+	m := newMachine(100)
+	for i := range 51 {
+		k := fmt.Sprintf("key.%02d", i)
+		apply(m, Command{Op: "put", ID: k, Key: k})
+	}
+	first := apply(m, Command{Op: "list"})
+	last := apply(m, Command{Op: "list", After: first.Next})
+	if len(first.Records) != 50 || first.Next != "key.49" || len(last.Records) != 1 || last.Records[0].Key != "key.50" || last.Next != "" {
+		t.Fatal("page boundary")
+	}
+	for i := len(m.state.History); i < maxOperations; i++ {
+		m.state.History[strconv.Itoa(i)] = Receipt{}
+	}
+	if res := apply(m, Command{Op: "delete", ID: "full", Key: "key.00"}); res.Code != "history_full" {
+		t.Fatal(res)
+	}
+	if res := apply(m, Command{Op: "put", ID: "key.00", Key: "key.00"}); res.Code != "ok" || res.Revision != 1 {
+		t.Fatal("original receipt unavailable", res)
 	}
 }

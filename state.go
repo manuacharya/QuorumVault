@@ -20,6 +20,10 @@ const maxOperations = 50000
 
 var identifier = regexp.MustCompile(`^[a-zA-Z0-9_.:-]{1,96}$`)
 
+func validID(s string) bool {
+	return s != "." && s != ".." && identifier.MatchString(s)
+}
+
 type Command struct {
 	Op       string `json:"op"`
 	ID       string `json:"id,omitempty"`
@@ -30,20 +34,21 @@ type Command struct {
 }
 
 func (c Command) mutation() bool { return c.Op == "put" || c.Op == "cas" || c.Op == "delete" }
+
 func (c Command) valid() bool {
 	if c.Op == "list" {
-		return c == (Command{Op: "list", After: c.After}) && (c.After == "" || identifier.MatchString(c.After))
+		return c == (Command{Op: "list", After: c.After}) && (c.After == "" || validID(c.After))
 	}
 	if c.Op == "outcome" {
-		return c == (Command{Op: "outcome", ID: c.ID}) && identifier.MatchString(c.ID)
+		return c == (Command{Op: "outcome", ID: c.ID}) && validID(c.ID)
 	}
-	if !identifier.MatchString(c.Key) || c.After != "" {
+	if !validID(c.Key) || c.After != "" {
 		return false
 	}
 	if c.Op == "get" {
 		return c == (Command{Op: "get", Key: c.Key})
 	}
-	return c.mutation() && identifier.MatchString(c.ID) && (c.Op == "cas") == (c.Expected > 0) && len(c.Value) <= 2048 && utf8.ValidString(c.Value) && (c.Op != "delete" || c.Value == "")
+	return c.mutation() && validID(c.ID) && (c.Op == "cas") == (c.Expected > 0) && len(c.Value) <= 2048 && utf8.ValidString(c.Value) && (c.Op != "delete" || c.Value == "")
 }
 
 type Record struct {
@@ -51,6 +56,7 @@ type Record struct {
 	Value    string `json:"value"`
 	Revision uint64 `json:"revision"`
 }
+
 type Result struct {
 	Code     string   `json:"code"`
 	ID       string   `json:"id,omitempty"`
@@ -59,11 +65,13 @@ type Result struct {
 	Records  []Record `json:"records,omitempty"`
 	Next     string   `json:"next,omitempty"`
 }
+
 type Receipt struct {
 	Fingerprint [32]byte
 	Code        string
 	Revision    uint64
 }
+
 type State struct {
 	Format   int
 	Limit    int
@@ -71,6 +79,7 @@ type State struct {
 	Records  map[string]Record
 	History  map[string]Receipt
 }
+
 type Machine struct {
 	mu          sync.RWMutex
 	state       State
@@ -81,6 +90,7 @@ type Machine struct {
 func newMachine(limit int) *Machine {
 	return &Machine{state: State{Format: 1, Limit: limit, Records: make(map[string]Record), History: make(map[string]Receipt)}}
 }
+
 func encode(v any) []byte {
 	b, err := json.Marshal(v)
 	if err != nil {
@@ -88,6 +98,7 @@ func encode(v any) []byte {
 	}
 	return b
 }
+
 func (m *Machine) Apply(l *raft.Log) any {
 	var c Command
 	if json.Unmarshal(l.Data, &c) != nil || !c.valid() {
@@ -167,6 +178,7 @@ func (m *Machine) Snapshot() (raft.FSMSnapshot, error) {
 	sum := sha256.Sum256(b)
 	return snapshot(append(sum[:], b...)), nil
 }
+
 func (s snapshot) Persist(w raft.SnapshotSink) error {
 	if _, err := io.Copy(w, bytes.NewReader(s)); err != nil {
 		w.Cancel()
@@ -174,7 +186,9 @@ func (s snapshot) Persist(w raft.SnapshotSink) error {
 	}
 	return w.Close()
 }
+
 func (snapshot) Release() {}
+
 func (m *Machine) Restore(r io.ReadCloser) error {
 	start := time.Now()
 	defer r.Close()
@@ -201,7 +215,7 @@ func (m *Machine) Restore(r io.ReadCloser) error {
 	}
 	successes := map[uint64]bool{}
 	for id, h := range s.History {
-		if !identifier.MatchString(id) || h.Revision > s.Revision || h.Fingerprint == [32]byte{} {
+		if !validID(id) || h.Revision > s.Revision || h.Fingerprint == [32]byte{} {
 			return bad
 		}
 		switch h.Code {
@@ -223,7 +237,7 @@ func (m *Machine) Restore(r io.ReadCloser) error {
 		return bad
 	}
 	for k, v := range s.Records {
-		if k != v.Key || !identifier.MatchString(k) || len(v.Value) > 2048 || !successes[v.Revision] {
+		if k != v.Key || !validID(k) || len(v.Value) > 2048 || !successes[v.Revision] {
 			return bad
 		}
 		delete(successes, v.Revision)
@@ -233,6 +247,7 @@ func (m *Machine) Restore(r io.ReadCloser) error {
 	m.restoreTime = time.Since(start)
 	return nil
 }
+
 func (m *Machine) digest() string {
 	m.mu.RLock()
 	defer m.mu.RUnlock()

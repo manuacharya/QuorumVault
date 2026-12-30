@@ -25,9 +25,12 @@ type Config struct {
 	Port, Limit, Threshold int
 }
 
-func addr(port int) string             { return "127.0.0.1:" + strconv.Itoa(port) }
+func addr(port int) string { return "127.0.0.1:" + strconv.Itoa(port) }
+
 func (c Config) http(id string) string { return addr(c.Port + 1 + int(id[0]-'A')) }
+
 func (c Config) peer(id string) string { return addr(c.Port + 4 + int(id[0]-'A')) }
+
 func (c Config) raftConfig(id string) *raft.Config {
 	rc := raft.DefaultConfig()
 	rc.LocalID = raft.ServerID(id)
@@ -109,6 +112,7 @@ type Status struct {
 	Records, Receipts                                                                 int
 	Uptime, Latency, RestoreMS                                                        float64
 }
+
 type node struct {
 	id                      string
 	r                       *raft.Raft
@@ -129,12 +133,15 @@ func (n *node) status() Status {
 	defer n.fsm.mu.RUnlock()
 	return Status{ID: n.id, Online: true, Role: s["state"], Leader: string(leader), Isolated: n.network.closed(), Term: num("term"), Log: num("last_log_index"), Commit: num("commit_index"), Applied: num("applied_index"), Snapshot: num("last_snapshot_index"), First: first, Revision: n.fsm.state.Revision, Records: len(n.fsm.state.Records), Receipts: len(n.fsm.state.History), Restores: n.fsm.restored, RestoreMS: ms(n.fsm.restoreTime), Requests: requests, Errors: n.errs.Load(), Latency: float64(n.elapsed.Load()) / 1e6 / float64(max(requests, 1)), Uptime: time.Since(n.start).Seconds()}
 }
+
 func ms(t time.Duration) float64 { return float64(t) / 1e6 }
+
 func send(w http.ResponseWriter, status int, v any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
 	json.NewEncoder(w).Encode(v)
 }
+
 func server(h http.Handler) *http.Server {
 	slots := make(chan struct{}, 48)
 	return &http.Server{ReadTimeout: 4 * time.Second, WriteTimeout: 10 * time.Second, IdleTimeout: 15 * time.Second, MaxHeaderBytes: 8192, Handler: http.NewCrossOriginProtection().Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -156,6 +163,7 @@ func server(h http.Handler) *http.Server {
 		h.ServeHTTP(w, r)
 	}))}
 }
+
 func (n *node) apply(c Command) Result {
 	if !c.valid() {
 		return Result{Code: "invalid"}
@@ -176,6 +184,7 @@ func (n *node) apply(c Command) Result {
 	}
 	return f.Response().(Result)
 }
+
 func (n *node) handler(secret string) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) { send(w, 200, n.status()) })
@@ -221,6 +230,7 @@ func (n *node) handler(secret string) http.Handler {
 	}
 	return mux
 }
+
 func (c Config) runNode(ctx context.Context, id string) error {
 	start := time.Now()
 	dir := filepath.Join(c.Data, id)
@@ -265,6 +275,7 @@ func (c Config) runNode(ctx context.Context, id string) error {
 	srv := server(n.handler(os.Getenv("QV_TOKEN")))
 	return serve(ctx, srv, httpLn)
 }
+
 func serve(ctx context.Context, s *http.Server, ln net.Listener) error {
 	done := make(chan error, 1)
 	go func() { done <- s.Serve(ln) }()

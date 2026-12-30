@@ -23,6 +23,7 @@ func respond(w http.ResponseWriter, out Result) {
 	}
 	send(w, status, out)
 }
+
 func (m *manager) records(w http.ResponseWriter, r *http.Request) {
 	c := Command{Key: r.PathValue("key"), ID: r.Header.Get("Idempotency-Key")}
 	switch r.Method {

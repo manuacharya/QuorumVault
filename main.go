@@ -22,6 +22,7 @@ import (
 const version = "1.0.0"
 
 func randomID() string { var b [16]byte; rand.Read(b[:]); return hex.EncodeToString(b[:]) }
+
 func main() {
 	var c Config
 	flag.IntVar(&c.Port, "port", 8700, "dashboard base port (uses seven consecutive ports)")
@@ -52,6 +53,7 @@ func main() {
 		log.Fatal(err)
 	}
 }
+
 func (c Config) run(ctx context.Context) error {
 	if err := os.MkdirAll(c.Data, 0700); err != nil {
 		return err
@@ -100,6 +102,7 @@ type child struct {
 	cmd  *exec.Cmd
 	done chan struct{}
 }
+
 type fleet struct {
 	mu          sync.Mutex
 	children    map[string]*child
@@ -139,6 +142,7 @@ func (m *manager) start(id string) error {
 	}()
 	return nil
 }
+
 func (m *manager) stop(id string, crash bool) {
 	m.fleet.mu.Lock()
 	p := m.children[id]
@@ -159,6 +163,7 @@ func (m *manager) stop(id string, crash bool) {
 		<-p.done
 	}
 }
+
 func (m *manager) shutdown() {
 	m.cancel()
 	m.fleet.mu.Lock()

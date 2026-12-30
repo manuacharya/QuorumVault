@@ -16,6 +16,7 @@ type Event struct {
 	At                    time.Time
 	Source, Node, Message string
 }
+
 type View struct {
 	Nodes                                                   [3]Status
 	Available, Online, Majority, Limit                      int
@@ -28,6 +29,7 @@ type View struct {
 	Running                                                 string
 	Runs                                                    []Report
 }
+
 type manager struct {
 	fleet
 	cfg      Config
@@ -50,6 +52,7 @@ func newManager(c Config, exe string) *manager {
 	}
 	return m
 }
+
 func (m *manager) call(id, path string, body, out any) error {
 	method := "GET"
 	var b io.Reader
@@ -78,16 +81,20 @@ func (m *manager) call(id, path string, body, out any) error {
 	}
 	return json.NewDecoder(resp.Body).Decode(out)
 }
+
 func (m *manager) current() View { m.lock.RLock(); defer m.lock.RUnlock(); return m.view }
+
 func (m *manager) record(source, id, text string) {
 	m.lock.Lock()
 	defer m.lock.Unlock()
 	m.event(source, id, text)
 }
+
 func (m *manager) event(source, id, text string) {
 	e := m.view.Events
 	m.view.Events = append([]Event{{time.Now().UTC(), source, id, text}}, e[:min(79, len(e))]...)
 }
+
 func (m *manager) poll() {
 	var nodes [3]Status
 	var wg sync.WaitGroup
@@ -158,6 +165,7 @@ func (m *manager) poll() {
 	}
 	v.Leader = leader
 }
+
 func (m *manager) observe() {
 	ticker := time.NewTicker(200 * time.Millisecond)
 	defer ticker.Stop()
@@ -202,6 +210,7 @@ func (m *manager) observe() {
 		}
 	}
 }
+
 func (m *manager) execute(c Command) Result {
 	out := Result{Code: "unavailable", ID: c.ID}
 	if !c.valid() {
@@ -232,6 +241,7 @@ func (m *manager) execute(c Command) Result {
 	}
 	return out
 }
+
 func metrics(w http.ResponseWriter, nodes []Status) {
 	w.Header().Set("Content-Type", "text/plain; version=0.0.4")
 	for _, n := range nodes {
@@ -240,6 +250,7 @@ func metrics(w http.ResponseWriter, nodes []Status) {
 		}
 	}
 }
+
 func bit(b bool) int {
 	if b {
 		return 1

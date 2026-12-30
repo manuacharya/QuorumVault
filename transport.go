@@ -16,6 +16,7 @@ type gate struct {
 	blocked bool
 	active  map[*stream]bool
 }
+
 type stream struct {
 	net.Conn
 	owner *gate
@@ -44,6 +45,7 @@ func (g *gate) track(conn net.Conn, err error) (net.Conn, error) {
 	g.active[s] = true
 	return s, nil
 }
+
 func (g *gate) Accept() (net.Conn, error) {
 	for {
 		s, e := g.track(g.Listener.Accept())
@@ -52,13 +54,16 @@ func (g *gate) Accept() (net.Conn, error) {
 		}
 	}
 }
+
 func (g *gate) Dial(addr raft.ServerAddress, t time.Duration) (net.Conn, error) {
 	if g.closed() {
 		return nil, isolated
 	}
 	return g.track(net.DialTimeout("tcp", string(addr), t))
 }
+
 func (g *gate) closed() bool { g.mu.Lock(); defer g.mu.Unlock(); return g.blocked }
+
 func (g *gate) set(block bool) {
 	g.mu.Lock()
 	defer g.mu.Unlock()

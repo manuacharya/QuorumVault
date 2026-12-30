@@ -18,6 +18,7 @@ type Sample struct {
 	Attempts, OK, Rejected, Ambiguous int
 	PerSecond, P50MS, P95MS           float64
 }
+
 type Report struct {
 	At                                                                      time.Time
 	Kind, Prefix, Before, After, Note                                       string
@@ -64,6 +65,7 @@ func (m *manager) launch(w http.ResponseWriter, r *http.Request) {
 	})
 	send(w, 202, Result{Code: "ok"})
 }
+
 func (m *manager) until(timeout time.Duration, fn func(View) bool) bool {
 	deadline := time.Now().Add(timeout)
 	for time.Now().Before(deadline) && m.ctx.Err() == nil {
@@ -95,6 +97,7 @@ func (m *manager) converged() bool {
 		return true
 	})
 }
+
 func sample(n, clients int, fn func(int) Result) Sample {
 	start := time.Now()
 	times := make([]time.Duration, n)
@@ -152,6 +155,7 @@ func (m *manager) rss() int {
 	}
 	return total
 }
+
 func (m *manager) experiment(kind string) (r Report) {
 	r = Report{At: time.Now().UTC(), Kind: kind, Prefix: "test." + randomID()[:10], Before: m.current().Leader, Note: "Check failed"}
 	var peak atomic.Int64
