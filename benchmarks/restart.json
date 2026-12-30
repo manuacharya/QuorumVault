@@ -1,0 +1,36 @@
+{
+  "BeforeGracefulShutdown": {
+    "Records": 683,
+    "SHA256": "df355f7bbf72b2ce3882b816a020ef145b5ae16ea6a82fec4e118928c888eb69",
+    "QuorumProbeAfterRecovery": {
+      "code": "ok",
+      "id": "test.424867a089.000",
+      "revision": 683
+    },
+    "SameIDRetry": {
+      "code": "ok",
+      "id": "test.424867a089.000",
+      "revision": 683
+    },
+    "trafficRecords": 106,
+    "healthyRecords": 500,
+    "failoverRecords": 66
+  },
+  "AfterRestart": {
+    "Records": 683,
+    "SHA256": "df355f7bbf72b2ce3882b816a020ef145b5ae16ea6a82fec4e118928c888eb69",
+    "QuorumProbeAfterRecovery": {
+      "code": "ok",
+      "id": "test.424867a089.000",
+      "revision": 683
+    },
+    "SameIDRetry": {
+      "code": "ok",
+      "id": "test.424867a089.000",
+      "revision": 683
+    },
+    "trafficRecords": 106,
+    "healthyRecords": 500,
+    "failoverRecords": 66
+  }
+}
