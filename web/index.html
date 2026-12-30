@@ -1,1 +1,32 @@
-QuorumVault
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>QuorumVault</title>
+<link rel="icon" href="/logo.svg">
+<link rel="stylesheet" href="/app.css">
+<script defer src="/app.js"></script>
+</head>
+<body>
+<aside>
+ <a class="brand" href="#cluster"><img src="/logo.svg" alt="">QuorumVault</a>
+ <div class="group">Workspace</div>
+ <nav></nav>
+ <div class="sidefoot">
+  <div class="instance"><span class="dot"></span><b>Local cluster</b><small id="host"></small></div>
+  <div class="version">QuorumVault <b>v1.0.0</b></div>
+ </div>
+</aside>
+<main>
+ <header><div id="crumb"></div><div id="live">Connecting…</div></header>
+ <section>
+  <div class="title"><h1></h1><div id="tools"></div></div>
+  <div id="warning" role="alert"></div>
+  <div id="content"></div>
+ </section>
+</main>
+<dialog><div id="detail"></div><form method="dialog"><button>Close</button></form></dialog>
+<div id="toast" role="status" hidden></div>
+</body>
+</html>
